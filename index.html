@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <title>Bhurli's Daily Routine — 4-Meal &amp; 10k Step Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+      padding-bottom: 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.25rem; font-weight: 700; }
+    .date-badge { font-size: 0.85rem; color: var(--muted); }
+    .streak-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .progress-bar {
+      height: 10px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .step-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #334155;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #06281c; }
+    button:active { opacity: 0.8; }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .check-row:last-child { border-bottom: none; padding-bottom: 0; }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      margin-top: 2px;
+      cursor: pointer;
+    }
+    .meal-info { flex: 1; }
+    .meal-title { font-weight: 600; font-size: 0.95rem; }
+    .meal-time { font-size: 0.8rem; color: var(--accent); margin-left: 6px; font-weight: 500; }
+    .meal-note {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+      margin-top: 6px;
+    }
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .day-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 2px;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .day-box.done {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Bhurli's Daily Routine</h1>
+      <div class="date-badge" id="todayLabel"></div>
+    </div>
+    <div class="streak-pill" id="streakBadge">🔥 0 day streak</div>
+  </header>
+
+  <div class="card">
+    <h2>
+      <span>Walking Goal</span>
+      <span id="stepsText">0 / 10,000</span>
+    </h2>
+    <div class="progress-bar"><div class="progress-fill" id="stepsBar"></div></div>
+    <div class="step-controls">
+      <button onclick="addSteps(500)">+500</button>
+      <button onclick="addSteps(1000)">+1,000</button>
+      <button onclick="addSteps(2500)">+2,500</button>
+      <button class="primary" onclick="setSteps(10000)">Done (10k)</button>
+      <button onclick="setSteps(0)">Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>4-Meal Veg Schedule</span>
+      <span id="mealsCount">0 / 4</span>
+    </h2>
+
+    <div class="check-row">
+      <input type="checkbox" id="meal1" onchange="saveState()" />
+      <div class="meal-info">
+        <label for="meal1" class="meal-title">Meal 1 <span class="meal-time">8:00 AM</span></label>
+        <input class="meal-note" id="note1" type="text" placeholder="e.g., Rolled oats, Ragi Huri Hittu, skimmed milk" oninput="saveState()" />
+      </div>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="meal2" onchange="saveState()" />
+      <div class="meal-info">
+        <label for="meal2" class="meal-title">Meal 2 <span class="meal-time">12:00 PM</span></label>
+        <input class="meal-note" id="note2" type="text" placeholder="Lunch details..." oninput="saveState()" />
+      </div>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="meal3" onchange="saveState()" />
+      <div class="meal-info">
+        <label for="meal3" class="meal-title">Meal 3 <span class="meal-time">3:00 PM</span></label>
+        <input class="meal-note" id="note3" type="text" placeholder="Afternoon snack / meal..." oninput="saveState()" />
+      </div>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="meal4" onchange="saveState()" />
+      <div class="meal-info">
+        <label for="meal4" class="meal-title">Meal 4 <span class="meal-time">6:00–8:00 PM</span></label>
+        <input class="meal-note" id="note4" type="text" placeholder="Dinner details..." oninput="saveState()" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>Workout &amp; Bodyweight</span></h2>
+    <div class="check-row">
+      <input type="checkbox" id="gym" onchange="saveState()" />
+      <label for="gym" class="meal-title">Gym Session</label>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="pushups" onchange="saveState()" />
+      <label for="pushups" class="meal-title">30 Pushups</label>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="squats" onchange="saveState()" />
+      <label for="squats" class="meal-title">30 Squats</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>Last 7 Days</span></h2>
+    <div class="week-grid" id="weekGrid"></div>
+  </div>
+
+  <footer>Created by Bhurli • Stored locally on device</footer>
+
+  <script>
+    const STORAGE_KEY = 'daily_routine_tracker_v1';
+    const today = new Date();
+
+    function toDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    const todayKey = toDateKey(today);
+
+    document.getElementById('todayLabel').textContent = today.toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+    });
+
+    function loadData() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    }
+
+    function getTodayData(allData) {
+      return allData[todayKey] || {
+        steps: 0,
+        meal1: false, note1: '',
+        meal2: false, note2: '',
+        meal3: false, note3: '',
+        meal4: false, note4: '',
+        gym: false, pushups: false, squats: false
+      };
+    }
+
+    function isDayComplete(d) {
+      return d && d.meal1 && d.meal2 && d.meal3 && d.meal4 && d.steps >= 10000;
+    }
+
+    function render() {
+      const allData = loadData();
+      const d = getTodayData(allData);
+
+      const steps = Math.max(0, d.steps || 0);
+      document.getElementById('stepsText').textContent = `${steps.toLocaleString('en-IN')} / 10,000`;
+      document.getElementById('stepsBar').style.width = `${Math.min(100, (steps / 10000) * 100)}%`;
+
+      let mealCount = 0;
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`meal${i}`).checked = !!d[`meal${i}`];
+        document.getElementById(`note${i}`).value = d[`note${i}`] || '';
+        if (d[`meal${i}`]) mealCount++;
+      }
+      document.getElementById('mealsCount').textContent = `${mealCount} / 4`;
+
+      document.getElementById('gym').checked = !!d.gym;
+      document.getElementById('pushups').checked = !!d.pushups;
+      document.getElementById('squats').checked = !!d.squats;
+
+      const weekGrid = document.getElementById('weekGrid');
+      weekGrid.innerHTML = '';
+      let streak = 0;
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(today);
+        dt.setDate(dt.getDate() - i);
+        const done = isDayComplete(allData[toDateKey(dt)]);
+        const box = document.createElement('div');
+        box.className = 'day-box' + (done ? ' done' : '');
+        box.textContent = dt.toLocaleDateString('en-IN', { weekday: 'short' });
+        weekGrid.appendChild(box);
+      }
+
+      for (let i = 0; i < 365; i++) {
+        const dt = new Date(today);
+        dt.setDate(dt.getDate() - i);
+        if (isDayComplete(allData[toDateKey(dt)])) streak++;
+        else if (i > 0) break;
+      }
+      document.getElementById('streakBadge').textContent = `🔥 ${streak} day streak`;
+    }
+
+    function saveState() {
+      const allData = loadData();
+      const current = getTodayData(allData);
+      for (let i = 1; i <= 4; i++) {
+        current[`meal${i}`] = document.getElementById(`meal${i}`).checked;
+        current[`note${i}`] = document.getElementById(`note${i}`).value;
+      }
+      current.gym = document.getElementById('gym').checked;
+      current.pushups = document.getElementById('pushups').checked;
+      current.squats = document.getElementById('squats').checked;
+      allData[todayKey] = current;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+      render();
+    }
+
+    function addSteps(amount) {
+      const allData = loadData();
+      const current = getTodayData(allData);
+      current.steps = (current.steps || 0) + amount;
+      allData[todayKey] = current;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+      render();
+    }
+
+    function setSteps(value) {
+      const allData = loadData();
+      const current = getTodayData(allData);
+      current.steps = value;
+      allData[todayKey] = current;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
