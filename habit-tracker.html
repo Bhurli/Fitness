@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6366f1" />
+  <title>Bhurli's Habit Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --done: #10b981;
+      --done-soft: rgba(16, 185, 129, 0.18);
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+      padding-bottom: 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.25rem; font-weight: 700; }
+    .date-badge { font-size: 0.85rem; color: var(--muted); }
+    .score-pill {
+      background: var(--accent-soft);
+      color: #a5b4fc;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .add-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible, input:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+    button:active { opacity: 0.85; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .habit-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .habit-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+    input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      accent-color: var(--done);
+      cursor: pointer;
+    }
+    .habit-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .habit-name.completed {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .habit-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .streak {
+      font-size: 0.75rem;
+      color: #34d399;
+      background: var(--done-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .del-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 6px;
+      font-size: 0.85rem;
+    }
+    .del-btn:hover { color: var(--danger); }
+    .week-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .day-cell {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 0;
+      text-align: center;
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+    .day-cell.done {
+      background: var(--done-soft);
+      border-color: var(--done);
+      color: var(--done);
+      font-weight: 700;
+    }
+    .day-cell.today { border-color: var(--accent); }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 24px 0;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 20px;
+    }
+    footer a { color: #a5b4fc; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Bhurli's Habit Tracker</h1>
+      <div class="date-badge" id="todayLabel"></div>
+    </div>
+    <div class="score-pill" id="todayScore" aria-live="polite">0 / 0 done</div>
+  </header>
+
+  <form class="add-box" id="addHabitForm">
+    <input type="text" id="newHabitInput" placeholder="Add a new habit..." aria-label="New habit" maxlength="120" />
+    <button type="submit">Add</button>
+  </form>
+
+  <div id="habitList"></div>
+
+  <footer>Created by Bhurli &bull; Stored locally on device</footer>
+
+  <script>
+    const STORAGE_KEY = 'bhurli_habits_v1';
+    const defaultData = {
+      habits: [
+        { id: 'h1', name: 'Read / Revise (15 min)', log: {} },
+        { id: 'h2', name: 'Walk 10,000 steps', log: {} },
+        { id: 'h3', name: 'Drink 2.5L water', log: {} }
+      ]
+    };
+
+    function getDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const todayKey = getDateKey();
+    document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+    });
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        saveData(defaultData);
+        return JSON.parse(JSON.stringify(defaultData));
+      }
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.habits)) {
+        throw new Error('Saved habit data is invalid.');
+      }
+      return data;
+    }
+
+    function saveData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function calcStreak(log) {
+      let streak = 0;
+      for (let i = 0; i < 365; i++) {
+        const dt = new Date();
+        dt.setDate(dt.getDate() - i);
+        const key = getDateKey(dt);
+        if (log[key]) streak++;
+        else if (i > 0) break;
+      }
+      return streak;
+    }
+
+    function render() {
+      const data = loadData();
+      const list = document.getElementById('habitList');
+      list.replaceChildren();
+
+      if (data.habits.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'No habits yet. Add one above to get started!';
+        list.appendChild(empty);
+        document.getElementById('todayScore').textContent = '0 / 0 done';
+        return;
+      }
+
+      let doneToday = 0;
+      data.habits.forEach(habit => {
+        const isDoneToday = !!habit.log[todayKey];
+        if (isDoneToday) doneToday++;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const top = document.createElement('div');
+        top.className = 'habit-top';
+        const left = document.createElement('div');
+        left.className = 'habit-left';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isDoneToday;
+        checkbox.setAttribute('aria-label', `Mark ${habit.name} complete`);
+        checkbox.addEventListener('change', () => toggleHabit(habit.id));
+
+        const name = document.createElement('span');
+        name.className = `habit-name${isDoneToday ? ' completed' : ''}`;
+        name.textContent = habit.name;
+        left.append(checkbox, name);
+
+        const meta = document.createElement('div');
+        meta.className = 'habit-meta';
+        const streak = document.createElement('span');
+        streak.className = 'streak';
+        streak.textContent = `🔥 ${calcStreak(habit.log)}`;
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'del-btn';
+        deleteButton.textContent = '✕';
+        deleteButton.title = `Delete ${habit.name}`;
+        deleteButton.setAttribute('aria-label', `Delete ${habit.name}`);
+        deleteButton.addEventListener('click', () => deleteHabit(habit.id));
+        meta.append(streak, deleteButton);
+        top.append(left, meta);
+
+        const week = document.createElement('div');
+        week.className = 'week-row';
+        for (let i = 6; i >= 0; i--) {
+          const dt = new Date();
+          dt.setDate(dt.getDate() - i);
+          const key = getDateKey(dt);
+          const label = dt.toLocaleDateString('en-IN', { weekday: 'short' }).slice(0, 2);
+          const day = document.createElement('div');
+          day.className = `day-cell${habit.log[key] ? ' done' : ''}${i === 0 ? ' today' : ''}`;
+          day.textContent = label;
+          day.setAttribute('aria-label', `${dt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}${habit.log[key] ? ', completed' : ', not completed'}`);
+          week.appendChild(day);
+        }
+
+        card.append(top, week);
+        list.appendChild(card);
+      });
+
+      document.getElementById('todayScore').textContent = `${doneToday} / ${data.habits.length} done`;
+    }
+
+    function addHabit(name) {
+      const data = loadData();
+      data.habits.push({
+        id: `h_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        name,
+        log: {}
+      });
+      saveData(data);
+      render();
+    }
+
+    function toggleHabit(id) {
+      const data = loadData();
+      const habit = data.habits.find(item => item.id === id);
+      if (!habit) return;
+      habit.log[todayKey] = !habit.log[todayKey];
+      saveData(data);
+      render();
+    }
+
+    function deleteHabit(id) {
+      const data = loadData();
+      data.habits = data.habits.filter(habit => habit.id !== id);
+      saveData(data);
+      render();
+    }
+
+    document.getElementById('addHabitForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('newHabitInput');
+      const name = input.value.trim();
+      if (!name) return;
+      addHabit(name);
+      input.value = '';
+      input.focus();
+    });
+
+    render();
+  </script>
+</body>
+</html>
